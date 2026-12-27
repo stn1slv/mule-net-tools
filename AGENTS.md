@@ -66,7 +66,8 @@ and compressed, so they have to be extracted first.
 **Only the Java layer has tests** (JUnit 5, in `com.github.stn1slv.nettools`):
 
 - `NetworkToolsTest`: host and port validation, name resolution and TCP connections
-  over loopback. The ping, traceroute, dig and openssl commands are not run.
+  over loopback. The ping, traceroute and dig commands are not run.
+- `CipherTest`: runs the real openssl against a local TLS server that accepts one cipher.
 - `CurlRelayTest`: runs the real curl against a local HTTP server, and covers most of
   the security invariants below.
 - `CommandTest`: output, and the timeout that stops a command.
