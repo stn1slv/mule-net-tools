@@ -1,20 +1,18 @@
-<beans xmlns="http://www.springframework.org/schema/beans"
-  xmlns:context="http://www.springframework.org/schema/context"
-  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-  xmlns:ss="http://www.springframework.org/schema/security"
-  xsi:schemaLocation="http://www.springframework.org/schema/beans
-    http://www.springframework.org/schema/beans/spring-beans.xsd
-    http://www.springframework.org/schema/context
-    http://www.springframework.org/schema/context/spring-context.xsd
-    http://www.springframework.org/schema/security
-    http://www.springframework.org/schema/security/spring-security.xsd">
+<?xml version="1.0" encoding="UTF-8"?>
+<beans:beans xmlns="http://www.springframework.org/schema/security"
+	xmlns:beans="http://www.springframework.org/schema/beans"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="
+		http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
+		http://www.springframework.org/schema/security http://www.springframework.org/schema/security/spring-security.xsd">
 
-  <ss:authentication-manager alias="authenticationManager">
-    <ss:authentication-provider>
-      <ss:user-service id="userService">
-		<!-- Spring Framework 5.x with plain text passwords requires {noop} prefix for the NoOpPasswordEncoder. -->
-        <ss:user name="${user}" password="{noop}${pass}" authorities="ROLE_ADMIN" />
-      </ss:user-service>
-    </ss:authentication-provider>
-  </ss:authentication-manager>
-</beans>
+	<!-- The one user of this API. {noop} tells Spring Security that the configured
+	     password is plain text rather than a hash. -->
+	<authentication-manager alias="apiUsers">
+		<authentication-provider>
+			<user-service>
+				<user name="${user}" password="{noop}${pass}" authorities="API_USER" />
+			</user-service>
+		</authentication-provider>
+	</authentication-manager>
+</beans:beans>

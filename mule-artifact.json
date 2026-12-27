@@ -1,7 +1,5 @@
 {
-	"minMuleVersion":"4.9.0",
-	"supportedJavaVersions": ["17"],
-	"secureProperties": [
-		"pass"
-	]
+  "minMuleVersion": "4.9.0",
+  "supportedJavaVersions": ["17"],
+  "secureProperties": ["pass"]
 }

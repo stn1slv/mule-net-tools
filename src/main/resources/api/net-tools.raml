@@ -1,12 +1,16 @@
 #%RAML 1.0
-title: Network connectivity tools
-version: 3.0
-securedBy: [basic]
+title: Net Tools API
+version: "3.0"
+description: |
+  Network diagnostics that run on the Mule runtime, so every result shows what the
+  runtime itself can reach. Responses are plain text for people to read.
 securitySchemes:
-  basic:
+  configuredUser:
+    description: The user and pass properties of the application
     type: Basic Authentication
+securedBy: configuredUser
 
-# Host and DnsServer repeat HOST_PATTERN in NetworkUtils.java. Change all three together.
+# Host and DnsServer repeat HOST_PATTERN in NetworkTools.java. Change all three together.
 types:
   Host:
     description: |
@@ -21,7 +25,32 @@ types:
     type: string
     pattern: ^$|^[A-Za-z0-9:][A-Za-z0-9._:-]{0,252}$
 
+  Port:
+    description: A TCP port number
+    type: integer
+    minimum: 1
+    maximum: 65535
+
 traits:
+  targetHost:
+    queryParameters:
+      host:
+        description: Host to examine
+        type: Host
+        example: erp.internal.example.com
+  targetPort:
+    queryParameters:
+      port:
+        description: Port to connect to
+        type: Port
+        example: 443
+  textReport:
+    responses:
+      200:
+        description: The report. A target that cannot be reached also gives a 200, with the reason in the text.
+        body:
+          text/plain:
+            example: <<sample>>
   curlParams:
     headers:
       x-target-url:
@@ -51,82 +80,75 @@ traits:
 
 /ping:
   get:
-    description: Runs an ICMP test from the Mule host to the specified endpoint
-    queryParameters:
-      host:
-        description: The domain or ip of the host to ping
-        type: Host
-    responses: 
-      200:
-        body: 
-          text/plain:
-            example: |
-              PING localhost (127.0.0.1): 56 data bytes
-              64 bytes from 127.0.0.1: icmp_seq=0 ttl=64 time=0.050 ms
-              64 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=0.070 ms
-              64 bytes from 127.0.0.1: icmp_seq=2 ttl=64 time=0.054 ms
-              64 bytes from 127.0.0.1: icmp_seq=3 ttl=64 time=0.046 ms
+    description: Sends four ICMP echo requests to the host.
+    is:
+      - targetHost
+      - textReport:
+          sample: |
+            PING 192.0.2.10 (192.0.2.10) 56(84) bytes of data.
+            64 bytes from 192.0.2.10: icmp_seq=1 ttl=62 time=1.84 ms
 
-              --- localhost ping statistics ---
-              4 packets transmitted, 4 packets received, 0.0% packet loss
-              round-trip min/avg/max/stddev = 0.046/0.055/0.070/0.009 ms
+/traceroute:
+  get:
+    description: Traces the network path to the host, up to 18 hops with one probe each.
+    is:
+      - targetHost
+      - textReport:
+          sample: |
+            traceroute to 192.0.2.10 (192.0.2.10), 18 hops max, 60 byte packets
+             1  198.51.100.1  0.412 ms
+             2  192.0.2.10  1.907 ms
+
+/dns:
+  get:
+    description: Lists the addresses of the host, one per line.
+    is:
+      - targetHost
+      - textReport:
+          sample: 192.0.2.10
+    queryParameters:
+      dnsServer:
+        description: DNS server to ask in place of the runtime's own resolver
+        type: DnsServer
+        required: false
+        example: 198.51.100.53
 
 /socket:
   get:
-    description: Creates a TCP socket to test connectivity to an IP:Port combination
-    queryParameters:
-      host:
-        description: The domain or ip of the host to be tested
-        type: Host
-      port:
-        description: The port number of host to be tested
-        type: number
-    responses: 
-      200:
-        body: 
-          text/plain:
-            example: |
-              Connectivity is successful
-/traceroute:
+    description: Opens a TCP connection to the port five times and reports how long each one took.
+    is:
+      - targetHost
+      - targetPort
+      - textReport:
+          sample: |
+            Attempt 1 of 5: connected in 3 ms
+
+/certest:
   get:
-    description: Runs a traceroute test from the Mule host to the specified endpoint
-    queryParameters:
-      host:
-        description: The domain or ip of the host to traceroute
-        type: Host
-    responses: 
-      200:
-        body: 
-          text/plain:
-            example: |
-               1  216.182.237.132  1.203 ms 216.182.237.128  1.185 ms 216.182.237.132  1.681 ms
-               2  100.64.1.13  1.671 ms 100.64.1.235  1.337 ms 100.64.1.205  1.649 ms
-               3  100.64.0.184  469.084 ms 100.64.0.210  992.624 ms 100.64.0.216  1012.502 ms
-               4  100.64.16.43  0.777 ms 100.64.16.47  0.940 ms 100.64.16.91  0.904 ms
-               5  72.21.222.221  1.588 ms 72.21.222.223  1.561 ms 72.21.222.221  1.581 ms
-               6  54.240.242.42  12.569 ms 54.240.243.142  3.572 ms 54.240.242.102  18.003 ms
-               7  54.240.243.93  1.225 ms 54.240.242.13  1.249 ms  1.244 ms
-               8  52.95.216.113  1.092 ms  0.878 ms  0.972 ms
-               9  216.239.50.189  1.963 ms 216.239.54.205  2.139 ms 216.239.49.9  1.962 ms
-               10  216.239.58.213  2.424 ms 64.233.174.43  2.246 ms 216.239.58.215  1.577 ms
-               11  8.8.8.8  1.824 ms  1.383 ms  1.339 ms
-/dns:
+    description: Shows the TLS handshake with the endpoint and the certificate chain it presents.
+    is:
+      - targetHost
+      - targetPort
+      - textReport:
+          sample: |
+            CONNECTED(00000003)
+            Certificate chain
+
+/ciphertest:
   get:
-    description: Resolves the specified endpoint's IP using the hosts DNS servers
-    queryParameters:
-      host:
-        description: The the fully qualified domain name the host to test
-        type: Host
-      dnsServer:
-        description: The DNS server to use for resolution.        
-        type: DnsServer
-        required: false
-    responses: 
-      200:
-        body: 
-          text/plain:
-            example: |
-               127.0.0.1
+    description: |
+      Tries a TLS handshake with every cipher that the runtime's openssl knows, one at a
+      time, and reports which ones the endpoint accepts. It can take several minutes.
+    is:
+      - targetHost
+      - targetPort
+      - textReport:
+          sample: |
+            Ciphers accepted by erp.internal.example.com:443:
+
+            TLS_AES_256_GCM_SHA384: YES
+            ECDHE-RSA-AES128-SHA: NO
+
 /curl:
   description: |
     Relays an HTTP request from the Mule host to the target named in x-target-url.
@@ -150,7 +172,7 @@ traits:
         body:
           text/plain:
             example: |
-              curl: (7) Failed to connect to 10.200.27.15 port 443: Timed out
+              HTTP/1.1 200 OK
   post:
     description: Relays a POST to the target, with this request's body
     is: [curlParams]
@@ -188,49 +210,14 @@ traits:
             example: |
               HTTP/1.1 204 No Content
 
-/ciphertest:
-  get:
-    description: Checks available SSL cipher suites for a given endpoint
-    queryParameters:
-      host:
-        description: The domain or ip of the host to connect to
-        type: Host
-      port:
-        description: The port number of host to be tested
-        type: number        
-    responses: 
-      200:
-        body: 
-          text/plain:
-            example: List of supported ciphers...
-
-/certest:
-  get:
-    description: Runs an SSL connection and pulls the certificates found
-    queryParameters:
-      host:
-        description: The domain or ip of the host to connect to
-        type: Host
-      port:
-        description: The port number of host to be tested
-        type: number
-    responses:
-      200:
-        body:
-          text/plain:
-            example: CONNECTED(00000005)
-
 /diagnostics:
   get:
     description: |
-      Reports the diagnostic tooling available on the Mule worker itself, rather
+      Reports the diagnostic tooling available on the Mule runtime itself, rather
       than probing a remote target. Currently the curl build, including its
       version, TLS backend and supported protocols.
-    responses:
-      200:
-        body:
-          text/plain:
-            example: |
-              curl 8.7.1 (x86_64-apple-darwin23.0) libcurl/8.7.1 (SecureTransport) LibreSSL/3.3.6 zlib/1.2.12
-              Protocols: dict file ftp ftps gopher gophers http https imap imaps ldap ldaps mqtt pop3 pop3s rtsp smb smbs smtp smtps telnet tftp
-              Features: alt-svc AsynchDNS GSS-API HSTS HTTP2 HTTPS-proxy IPv6 Kerberos Largefile libz MultiSSL NTLM SPNEGO SSL threadsafe UnixSockets
+    is:
+      - textReport:
+          sample: |
+            curl 7.76.1 (x86_64-redhat-linux-gnu) libcurl/7.76.1 OpenSSL/3.2.2 zlib/1.2.11
+            Protocols: file ftp ftps http https

@@ -83,7 +83,7 @@ Every tool runs on the Mule runtime itself, so the results describe what *it* ca
 | `GET` | `/api/ping` | `host` | Sends four ICMP echo requests |
 | `GET` | `/api/traceroute` | `host` | Traces the network path, up to 18 hops |
 | `GET` | `/api/dns` | `host`, `dnsServer` *(optional)* | Resolves a name; with `dnsServer` it queries that resolver via `dig` |
-| `GET` | `/api/socket` | `host`, `port` | Opens a TCP connection five times and reports round-trip time |
+| `GET` | `/api/socket` | `host`, `port` | Opens a TCP connection five times and reports how long each one took |
 | `GET` | `/api/certest` | `host`, `port` | Retrieves the certificate chain presented by a TLS endpoint |
 | `GET` | `/api/ciphertest` | `host`, `port` | Tests every cipher the local OpenSSL knows against the endpoint |
 | `GET` `POST` `PUT` `PATCH` `DELETE` | `/api/curl` | `x-target-*` headers, see below | Relays an HTTP request to a target |
@@ -307,7 +307,7 @@ Applies everywhere:
 **Standalone or on-premises Mule:**
 
 - Both listeners start as configured, with no ingress in front, so `httpPort` and `httpsPort` are the ports clients connect to directly.
-- The bundled HTTPS listener uses a **self-signed certificate**, which is fine for a diagnostic tool on an internal network but will make clients complain. Replace `server.jceks` if that matters.
+- The bundled HTTPS listener uses a **self-signed certificate**, which is fine for a diagnostic tool on an internal network but will make clients complain. Its private key is public in this repository, so it does not protect against an active attacker. Replace `server.p12` if that matters.
 - Nothing restricts who can reach the ports, so put the app behind a firewall rule and read [Security](#security) first.
 
 # Upgrading from 2.x
@@ -364,6 +364,12 @@ mvn clean package
 ```
 
 Latest builds are on the [releases page](https://github.com/stn1slv/mule-net-tools/releases). Builds from before the project was archived remain on the [upstream releases page](https://github.com/mulesoft-labs/net-tools-api/releases), which no longer receives updates.
+
+# License
+
+Net Tools API is licensed under the [Apache License 2.0](LICENSE).
+
+Version 3.0.1 and earlier contain code from the upstream project, [mulesoft-labs/net-tools-api](https://github.com/mulesoft-labs/net-tools-api), which was published without a license. That code has since been rewritten, and the license does not cover those earlier versions. See [NOTICE](NOTICE).
 
 # References
 
