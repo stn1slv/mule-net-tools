@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="
+		http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd">
+
+	<!-- One flow per verb, and each does nothing but delegate. The method this API is
+	     called with is the method the target receives, so there is no method parameter
+	     to validate: APIkit answers 405 for anything not declared in the RAML. All the
+	     logic lives in curl-request, which holds the only DataWeave-to-Java call. -->
+	<flow name="get:\curl:net-tools-config">
+		<flow-ref name="curl-request" />
+	</flow>
+	<flow name="post:\curl:net-tools-config">
+		<flow-ref name="curl-request" />
+	</flow>
+	<flow name="put:\curl:net-tools-config">
+		<flow-ref name="curl-request" />
+	</flow>
+	<flow name="patch:\curl:net-tools-config">
+		<flow-ref name="curl-request" />
+	</flow>
+	<flow name="delete:\curl:net-tools-config">
+		<flow-ref name="curl-request" />
+	</flow>
+
+	<sub-flow name="curl-request">
+		<!-- Refuse an oversized body before anything materialises it. read() below pulls
+		     the whole request into heap, and 3.0 widened what can get here: 2.x bounded
+		     this incidentally, because only three media types were accepted and a GET
+		     discarded its body, whereas now every verb relays a body of any type. The
+		     limit matches the 10 MiB cap that max-filesize puts on the response side,
+		     which exists for the same reason.
+
+		     This reads Content-Length rather than the payload, so nothing is buffered to
+		     decide. A chunked request declares no length and so is not covered; that is a
+		     known gap, and closing it would mean streaming the body to curl's stdin
+		     rather than passing a byte[]. -->
+		<choice>
+			<!-- Both operands carry their own `default`, so neither depends on `and`
+			     short-circuiting. The regex test alone would be enough today, but a
+			     reordering or a "simplification" of it would otherwise turn every request
+			     without a Content-Length into a coercion error rather than a 500-free
+			     pass-through. `matches` is a full match, so a malformed length falls
+			     through to <otherwise>; the connector rejects those upstream anyway. -->
+			<when expression='#[((attributes.headers["content-length"] default "") matches /^[0-9]+$/) and (((attributes.headers["content-length"] default "0") as Number) > 10485760)]'>
+				<set-variable variableName="httpStatus" value="#[413]" />
+				<set-payload mimeType="text/plain" value="Request body exceeds the 10485760 byte limit." />
+			</when>
+			<otherwise>
+				<set-payload mimeType="text/plain" value="#[${file::dwl/curl-request.dwl}]" />
+			</otherwise>
+		</choice>
+	</sub-flow>
+</mule>

@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:apikit="http://www.mulesoft.org/schema/mule/mule-apikit"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="
+		http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+		http://www.mulesoft.org/schema/mule/mule-apikit http://www.mulesoft.org/schema/mule/mule-apikit/current/mule-apikit.xsd
+		http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd">
+
+	<!-- One flow per protocol. Only the plain-HTTP one can be stopped, with httpListener. -->
+	<flow name="https-endpoint">
+		<!-- outputMimeType pins the media type of the *inbound* payload. Without it the
+		     listener tags the body with the request's own Content-Type, and DataWeave then
+		     resolves `payload` to a parsed Object for any type it has a reader for, so
+		     read(payload, "application/octet-stream") in curl-request fails outright for
+		     application/json and application/xml. Verified against a standalone DataWeave
+		     engine: read() is byte-exact at application/octet-stream and text/plain, and
+		     throws UnexpectedFunctionCallTypesException once the payload carries a
+		     parseable media type. The caller's real Content-Type is still available, and
+		     is read from attributes.headers["content-type"] for forwarding. -->
+		<http:listener config-ref="tlsListener" path="/api/*" outputMimeType="application/octet-stream">
+			<http:response statusCode="#[vars.httpStatus default 200]">
+				<http:headers>#[vars.outboundHeaders default {}]</http:headers>
+			</http:response>
+			<http:error-response statusCode="#[vars.httpStatus default 500]">
+				<http:body>#[payload]</http:body>
+				<http:headers>#[vars.outboundHeaders default {}]</http:headers>
+			</http:error-response>
+		</http:listener>
+		<flow-ref name="handle-request" />
+	</flow>
+	<flow name="http-endpoint" initialState="${httpListener}">
+		<http:listener config-ref="plainListener" path="/api/*" outputMimeType="application/octet-stream">
+			<http:response statusCode="#[vars.httpStatus default 200]">
+				<http:headers>#[vars.outboundHeaders default {}]</http:headers>
+			</http:response>
+			<http:error-response statusCode="#[vars.httpStatus default 500]">
+				<http:body>#[payload]</http:body>
+				<http:headers>#[vars.outboundHeaders default {}]</http:headers>
+			</http:error-response>
+		</http:listener>
+		<flow-ref name="handle-request" />
+	</flow>
+
+	<flow name="handle-request">
+		<http:basic-security-filter realm="net-tools" />
+		<!-- Path only, and deliberately not the target. Since 3.0 the curl parameters
+		     arrive as x-target-* request headers rather than query parameters, so the
+		     query string is no longer the danger it was. The danger moved rather than
+		     disappeared: x-target-credentials carries credentials, an x-target-h-
+		     header can carry Authorization, and x-target-url can embed credentials as
+		     https://user:pass@host. None of them are logged. Do not "restore" target
+		     logging on the grounds that the query string is now empty.
+
+		     rawRequestPath rather than requestPath, because requestPath is URL-decoded, so
+		     a request to /api/%0aINFO%20forged would decode into a real newline and let the
+		     caller write a forged line into the log. rawRequestPath is the path encoded as
+		     received (HTTP connector 1.5.0 and later), so %0a stays literal. -->
+		<logger level="INFO"
+			message='#["$(attributes.scheme default "") $(attributes.method default "") $(attributes.rawRequestPath default "")"]' />
+		<apikit:router config-ref="net-tools-config" />
+		<error-handler>
+			<!-- The security filter supplies the WWW-Authenticate header, but the listener takes
+			     the status only from httpStatus and would answer 500 without it. -->
+			<on-error-propagate type="HTTP:BASIC_AUTHENTICATION">
+				<set-variable variableName="httpStatus" value="#[401]" />
+				<set-payload mimeType="text/plain" value="#['']" />
+			</on-error-propagate>
+			<!-- Requests that do not match the RAML. Any other error keeps the listener's
+			     default, a 500. -->
+			<on-error-propagate type="APIKIT:BAD_REQUEST, APIKIT:NOT_FOUND, APIKIT:METHOD_NOT_ALLOWED, APIKIT:NOT_ACCEPTABLE, APIKIT:UNSUPPORTED_MEDIA_TYPE, APIKIT:NOT_IMPLEMENTED">
+				<set-variable variableName="rejection" value='#[{
+					BAD_REQUEST: {status: 400, message: "Bad request"},
+					NOT_FOUND: {status: 404, message: "Resource not found"},
+					METHOD_NOT_ALLOWED: {status: 405, message: "Method not allowed"},
+					NOT_ACCEPTABLE: {status: 406, message: "Not acceptable"},
+					UNSUPPORTED_MEDIA_TYPE: {status: 415, message: "Unsupported media type"},
+					NOT_IMPLEMENTED: {status: 501, message: "Not implemented"}
+				}[error.errorType.identifier]]' />
+				<set-variable variableName="httpStatus" value="#[vars.rejection.status]" />
+				<set-payload value="#[output application/json --- {message: vars.rejection.message}]" />
+			</on-error-propagate>
+		</error-handler>
+	</flow>
+
+	<!-- One flow per tool. APIkit finds each one by name, and the names come from the RAML. -->
+	<flow name="get:\ping:net-tools-config">
+		<set-payload mimeType="text/plain" value="#[java!com::github::stn1slv::nettools::NetworkTools::ping(attributes.queryParams.host)]" />
+	</flow>
+	<flow name="get:\traceroute:net-tools-config">
+		<set-payload mimeType="text/plain" value="#[java!com::github::stn1slv::nettools::NetworkTools::traceroute(attributes.queryParams.host)]" />
+	</flow>
+	<flow name="get:\dns:net-tools-config">
+		<set-payload mimeType="text/plain" value="#[java!com::github::stn1slv::nettools::NetworkTools::resolve(attributes.queryParams.host, attributes.queryParams.dnsServer default '')]" />
+	</flow>
+	<flow name="get:\socket:net-tools-config">
+		<set-payload mimeType="text/plain" value="#[java!com::github::stn1slv::nettools::NetworkTools::connect(attributes.queryParams.host, attributes.queryParams.port)]" />
+	</flow>
+	<flow name="get:\certest:net-tools-config">
+		<set-payload mimeType="text/plain" value="#[java!com::github::stn1slv::nettools::NetworkTools::certificates(attributes.queryParams.host, attributes.queryParams.port)]" />
+	</flow>
+	<flow name="get:\ciphertest:net-tools-config">
+		<set-payload mimeType="text/plain" value="#[java!com::github::stn1slv::nettools::NetworkTools::ciphers(attributes.queryParams.host, attributes.queryParams.port)]" />
+	</flow>
+	<flow name="get:\diagnostics:net-tools-config">
+		<set-payload mimeType="text/plain" value="#[java!com::github::stn1slv::nettools::CurlRelay::version()]" />
+	</flow>
+</mule>

@@ -1,0 +1,11 @@
+Net Tools API
+Copyright 2026 Stanislav Deviatov
+
+This project started as a fork of mulesoft-labs/net-tools-api
+(https://github.com/mulesoft-labs/net-tools-api) and keeps the paths and
+parameters of its REST API. The upstream project was published without a
+license, so its code was rewritten here.
+
+The Apache License, Version 2.0, does not cover version 3.0.1 and earlier, or
+the revisions in the git history from before the LICENSE file was added. They
+contain upstream code, and the rights to it stay with its authors.

@@ -1,114 +1,81 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
 
 	<groupId>com.github.stn1slv</groupId>
 	<artifactId>net-tools-api</artifactId>
-	<version>3.0.1</version>
+	<version>3.1.0</version>
 	<packaging>mule-application</packaging>
 
-	<name>net-tools-api</name>
-	<description>Mule application that exposes network diagnostic tools (DNS, ping,
-		traceroute, TCP socket, curl, TLS certificate and cipher tests) as a REST API,
-		for troubleshooting connectivity from a CloudHub worker to on-premises
-		systems.</description>
+	<name>Net Tools API</name>
+	<description>Network diagnostics from inside a Mule runtime, as a REST API.</description>
+	<url>https://github.com/stn1slv/mule-net-tools</url>
+	<licenses>
+		<license>
+			<name>Apache-2.0</name>
+			<url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+		</license>
+	</licenses>
 
 	<properties>
-		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-		<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-
 		<!-- Without this the compiler plugin falls back to its own default and emits Java 8
 		     bytecode, which runs on the worker but disagrees with every other declaration
 		     of the Java version: supportedJavaVersions in mule-artifact.json, the release
 		     workflow, and the README. Mule 4.9 requires Java 17 to build and run. -->
 		<maven.compiler.release>17</maven.compiler.release>
+		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
+		<!-- The Mule plugin reads this one by name. -->
 		<app.runtime>4.9.0</app.runtime>
-		<mule.maven.plugin.version>4.10.1</mule.maven.plugin.version>
-		<apikit.module.version>1.12.4</apikit.module.version>
+		<mule-maven-plugin.version>4.10.1</mule-maven-plugin.version>
+
+		<apikit.version>1.12.4</apikit.version>
 		<!-- Do not raise this without checking the connector's @JavaVersionSupport
 		     against the target runtime. 1.12.0 (and mule-sockets-connector 1.2.9, which
 		     it pulls in) declare JAVA_25, and the org.mule.sdk.api.meta.JavaVersion enum
 		     shipped with Mule 4.9.7 has no such constant, so deployment fails at
 		     extension-model load with EnumConstantNotPresentException before the app
 		     starts. Verified against a CloudHub 4.9.7 worker on 11 August 2026. -->
-		<http.connector.version>1.11.3</http.connector.version>
-		<spring.module.version>2.1.2</spring.module.version>
-
+		<http-connector.version>1.11.3</http-connector.version>
+		<spring-module.version>2.1.2</spring-module.version>
 		<spring.version>5.3.27</spring.version>
 		<spring-security.version>5.7.8</spring-security.version>
+		<junit.version>5.13.4</junit.version>
 	</properties>
 
-	<build>
-		<plugins>
-			<!-- Pinned so the JUnit 5 tests always run. Older Maven versions default to
-			     surefire 2.12.4, which finds no JUnit 5 tests and still passes the build. -->
-			<plugin>
-				<groupId>org.apache.maven.plugins</groupId>
-				<artifactId>maven-surefire-plugin</artifactId>
-				<version>3.5.6</version>
-			</plugin>
-			<plugin>
-				<groupId>org.mule.tools.maven</groupId>
-				<artifactId>mule-maven-plugin</artifactId>
-				<version>${mule.maven.plugin.version}</version>
-				<extensions>true</extensions>
-				<configuration>
-					<sharedLibraries>
-						<sharedLibrary>
-							<groupId>org.springframework</groupId>
-							<artifactId>spring-context</artifactId>
-						</sharedLibrary>
-						<sharedLibrary>
-							<groupId>org.springframework.security</groupId>
-							<artifactId>spring-security-core</artifactId>
-						</sharedLibrary>
-						<sharedLibrary>
-							<groupId>org.springframework</groupId>
-							<artifactId>spring-beans</artifactId>
-						</sharedLibrary>
-						<sharedLibrary>
-							<groupId>org.springframework.security</groupId>
-							<artifactId>spring-security-config</artifactId>
-						</sharedLibrary>
-						<sharedLibrary>
-							<groupId>org.springframework</groupId>
-							<artifactId>spring-core</artifactId>
-						</sharedLibrary>
-					</sharedLibraries>
-					<classifier>mule-application</classifier>
-				</configuration>
-			</plugin>
-		</plugins>
-	</build>
-
 	<dependencies>
+		<!-- Mule modules -->
 		<dependency>
 			<groupId>org.mule.connectors</groupId>
 			<artifactId>mule-http-connector</artifactId>
-			<version>${http.connector.version}</version>
+			<version>${http-connector.version}</version>
 			<classifier>mule-plugin</classifier>
 		</dependency>
 		<dependency>
 			<groupId>org.mule.modules</groupId>
 			<artifactId>mule-apikit-module</artifactId>
-			<version>${apikit.module.version}</version>
+			<version>${apikit.version}</version>
 			<classifier>mule-plugin</classifier>
 		</dependency>
 		<dependency>
 			<groupId>org.mule.modules</groupId>
 			<artifactId>mule-spring-module</artifactId>
-			<version>${spring.module.version}</version>
+			<version>${spring-module.version}</version>
 			<classifier>mule-plugin</classifier>
 		</dependency>
+
+		<!-- The Spring module brings no Spring of its own. Each library here must also be
+		     in sharedLibraries below, or the module cannot see it. -->
 		<dependency>
 			<groupId>org.springframework</groupId>
-			<artifactId>spring-context</artifactId>
+			<artifactId>spring-beans</artifactId>
 			<version>${spring.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework</groupId>
-			<artifactId>spring-beans</artifactId>
+			<artifactId>spring-context</artifactId>
 			<version>${spring.version}</version>
 		</dependency>
 		<dependency>
@@ -118,52 +85,81 @@
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.security</groupId>
-			<artifactId>spring-security-core</artifactId>
-			<version>${spring-security.version}</version>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.security</groupId>
 			<artifactId>spring-security-config</artifactId>
 			<version>${spring-security.version}</version>
 		</dependency>
 		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-core</artifactId>
+			<version>${spring-security.version}</version>
+		</dependency>
+
+		<dependency>
 			<groupId>org.junit.jupiter</groupId>
 			<artifactId>junit-jupiter</artifactId>
-			<version>5.13.4</version>
+			<version>${junit.version}</version>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
 
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>org.mule.tools.maven</groupId>
+				<artifactId>mule-maven-plugin</artifactId>
+				<version>${mule-maven-plugin.version}</version>
+				<extensions>true</extensions>
+				<configuration>
+					<classifier>mule-application</classifier>
+					<sharedLibraries>
+						<sharedLibrary>
+							<groupId>org.springframework</groupId>
+							<artifactId>spring-beans</artifactId>
+						</sharedLibrary>
+						<sharedLibrary>
+							<groupId>org.springframework</groupId>
+							<artifactId>spring-context</artifactId>
+						</sharedLibrary>
+						<sharedLibrary>
+							<groupId>org.springframework</groupId>
+							<artifactId>spring-core</artifactId>
+						</sharedLibrary>
+						<sharedLibrary>
+							<groupId>org.springframework.security</groupId>
+							<artifactId>spring-security-config</artifactId>
+						</sharedLibrary>
+						<sharedLibrary>
+							<groupId>org.springframework.security</groupId>
+							<artifactId>spring-security-core</artifactId>
+						</sharedLibrary>
+					</sharedLibraries>
+				</configuration>
+			</plugin>
+			<!-- Pinned so the JUnit 5 tests always run. Older Maven versions default to
+			     surefire 2.12.4, which finds no JUnit 5 tests and still passes the build. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<version>3.5.6</version>
+			</plugin>
+		</plugins>
+	</build>
+
+	<!-- Mule modules and the Mule plugin are not on Maven Central. -->
 	<repositories>
 		<repository>
-			<id>anypoint-exchange</id>
-			<name>Anypoint Exchange</name>
-			<url>https://maven.anypoint.mulesoft.com/api/v1/maven</url>
-			<layout>default</layout>
-		</repository>
-		<repository>
-			<id>mulesoft-releases</id>
-			<name>MuleSoft Releases Repository</name>
-			<url>https://repository.mulesoft.org/releases/</url>
-			<layout>default</layout>
-		</repository>
-		<repository>
-			<id>anypoint-exchange-v3</id>
-			<name>Anypoint Exchange V3</name>
+			<id>mulesoft-exchange</id>
 			<url>https://maven.anypoint.mulesoft.com/api/v3/maven</url>
-			<layout>default</layout>
+		</repository>
+		<repository>
+			<id>mulesoft-public</id>
+			<url>https://repository.mulesoft.org/releases/</url>
 		</repository>
 	</repositories>
 	<pluginRepositories>
 		<pluginRepository>
-			<id>mulesoft-releases</id>
-			<name>mulesoft release repository</name>
-			<layout>default</layout>
+			<id>mulesoft-public</id>
 			<url>https://repository.mulesoft.org/releases/</url>
-			<snapshots>
-				<enabled>false</enabled>
-			</snapshots>
 		</pluginRepository>
 	</pluginRepositories>
-
 </project>

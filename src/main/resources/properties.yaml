@@ -1,6 +1,10 @@
-# Default Properties
+# Defaults. Override them with the properties of the deployed application.
+
+# Basic Authentication for every endpoint. Change pass before you deploy.
 user: "vpc-tools"
 pass: "SomePass"
+
+# The two ports must differ. Set httpListener to "stopped" to serve HTTPS only.
 httpPort: "8081"
 httpsPort: "8082"
 httpListener: "started"
