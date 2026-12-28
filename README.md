@@ -1,4 +1,6 @@
-# Net Tools API
+<p align="center">
+  <img src="assets/banner.png" alt="mule-net-tools: see what your Mule runtime can reach" width="800">
+</p>
 
 > This repository continues the development of [mulesoft-labs/net-tools-api](https://github.com/mulesoft-labs/net-tools-api), which its owner archived on 4 May 2024 and which is now read-only. Work carries on here: new features, fixes and releases are published in this repository, not the upstream one.
 
